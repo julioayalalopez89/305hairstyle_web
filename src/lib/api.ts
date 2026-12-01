@@ -160,6 +160,23 @@ async function request<T>(path: string, init: RequestInit = {}, signal?: AbortSi
   return (await res.json()) as T;
 }
 
+// La API se apaga sola tras unos minutos sin uso (Azure Container Apps escala a cero) y
+// tarda unos segundos en volver a encenderse. warmUpApi() la despierta en segundo plano
+// antes de que la clienta la necesite. Como mucho una vez cada 2 minutos.
+const WARM_UP_EVERY_MS = 2 * 60 * 1000;
+let lastWarmUp = 0;
+
+/** Despierta la API en segundo plano (no espera respuesta ni muestra errores). */
+export function warmUpApi() {
+  if (!API_URL) return;
+  const now = Date.now();
+  if (now - lastWarmUp < WARM_UP_EVERY_MS) return;
+  lastWarmUp = now;
+  fetch(`${API_URL}/healthz`, { cache: "no-store" }).catch(() => {
+    // Solo es un aviso para que arranque: si falla, la reserva lo intentará de todas formas.
+  });
+}
+
 /** Horarios libres para un servicio de `durationMinutes` el día `date` (yyyy-MM-dd). */
 export function getAvailability(date: string, durationMinutes: number, signal?: AbortSignal) {
   const qs = new URLSearchParams({ date, durationMinutes: String(durationMinutes) });

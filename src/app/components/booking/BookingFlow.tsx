@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { CalendarCheck, ChevronLeft, Clock, Loader2, RefreshCw } from "lucide-react";
-import { ApiError, createAppointment, getAvailability, type Appointment } from "@/lib/api";
+import { ApiError, createAppointment, getAvailability, warmUpApi, type Appointment } from "@/lib/api";
 import {
   formatDayLong, formatDayShort, formatDuration, formatTime, isOpenDay, openDaysSentence, toBusinessIso, upcomingDays,
   DEFAULT_SCHEDULE, type Schedule,
@@ -83,6 +83,12 @@ export default function BookingFlow({ services, schedule = DEFAULT_SCHEDULE, pre
   useEffect(() => {
     if (date && !isOpenDay(date, schedule) && step !== "done") { setDate(null); setTime(null); if (step === "time" || step === "details") setStep("date"); }
   }, [schedule]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Al elegir servicio, despertar la API: si la clienta llevaba un rato en la página puede
+  // haberse apagado, y así ya está lista cuando elija el día.
+  useEffect(() => {
+    if (service) warmUpApi();
+  }, [service]);
 
   // Horarios libres del día elegido.
   useEffect(() => {
